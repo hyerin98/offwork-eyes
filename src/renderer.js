@@ -205,9 +205,10 @@ const chimeOn = () => settings && settings.hourlyChime && !asleep;
 
 // ---------- sound ("slime pop") ----------
 // Bubbly pops and wobbly slides for the motions, the hourly chime and the
-// off-work fanfare, all synthesized with WebAudio (no sound files ship with the
-// app). They share one AudioContext that is closed a few seconds after the
-// last sound ends, so no audio thread stays alive in between.
+// off-work fanfare, synthesized with WebAudio; only the talking babble uses
+// sound files (see "talking sound"). They share one AudioContext that is closed
+// a few seconds after the last sound ends, so no audio thread stays alive in
+// between.
 
 const SFX_GAIN = 0.28; // same as the sketch's max volume, which sounded right
 let sfxCtx = null;
@@ -293,7 +294,72 @@ const SFX = {
   dizzy: () => { slide(0, 900, 420, 0.7, 0.3); slide(0.8, 640, 300, 0.7, 0.3); },
   roll: () => { slide(0.1, 480, 820, 0.45); slide(0.55, 820, 480, 0.45, 0.1); slide(1.3, 420, 200, 0.35, 0.1); },
   bow: () => { slide(0.3, 520, 340, 0.14, 0.1); slide(1.0, 360, 640, 0.1); },
+  talk: (line) => babble(line),
 };
+
+// ---------- talking sound ----------
+// A line is "spoken" as a string of short bubble syllables (assets/sounds,
+// about 0.1s each): one per letter, a short pause at each space, the clips
+// picked at random with a little pitch wobble, and the last one going up on a
+// question and down otherwise. The clips are decoded once at startup.
+
+const TALK_CLIPS = ['up', 'down', 'bounce', 'flat'];
+const TALK_STEP = 0.075; // s between syllables (clips overlap a little)
+const TALK_PAUSE = 0.09; // extra at a space
+const TALK_MAX = 14; // syllables at most
+const TALK_GAIN = 0.9; // the clips peak around 0.26
+const talkBuf = {};
+
+function loadClip(name) {
+  const xhr = new XMLHttpRequest(); // fetch() can't read file:// pages
+  xhr.open('GET', `assets/sounds/talk-${name}.wav`);
+  xhr.responseType = 'arraybuffer';
+  xhr.onload = () => {
+    if (!xhr.response) return;
+    new OfflineAudioContext(1, 1, 44100).decodeAudioData(xhr.response)
+      .then((b) => { talkBuf[name] = b; })
+      .catch(() => {});
+  };
+  xhr.send();
+}
+TALK_CLIPS.forEach(loadClip);
+
+function babble(line) {
+  const ask = /[?？]\s*$/.test(line);
+  const voice = 0.95 + Math.random() * 0.15; // this line's pitch
+  const beats = []; // start times, in s
+  let t = FADE / 1000; // as the line fades in
+  for (const ch of line) {
+    if (beats.length >= TALK_MAX) break;
+    if (/\s/.test(ch)) { t += TALK_PAUSE; continue; }
+    if (/[.,!?…~()？！'"]/.test(ch)) continue;
+    beats.push(t);
+    t += TALK_STEP;
+  }
+  if (!beats.length) return;
+  const ctx = sfxAudio(t + 0.3);
+  if (!ctx) return;
+  let prev = '';
+  beats.forEach((at, i) => {
+    const last = i === beats.length - 1;
+    let name;
+    if (last) name = ask ? 'up' : 'down';
+    else {
+      const pool = TALK_CLIPS.filter((c) => c !== prev);
+      name = pool[Math.floor(Math.random() * pool.length)];
+    }
+    prev = name;
+    const buf = talkBuf[name];
+    if (!buf) return; // still loading right after startup
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = voice * (0.92 + Math.random() * 0.16);
+    gain.gain.value = TALK_GAIN * (last ? 1 : 0.85 + Math.random() * 0.15);
+    src.connect(gain).connect(ctx.destination);
+    src.start(ctx.currentTime + 0.03 + at);
+  });
+}
 
 // ---------- countdown ----------
 
@@ -445,6 +511,61 @@ function flashNotice(msg, ms) {
   noticeTimer = setTimeout(() => setNotice(''), ms);
 }
 
+// ---------- talking ----------
+// Every FACE_GAP the character says a line for the current expression
+// (lines.js faces; the plain expression also gets today's weekday lines) in
+// place of the countdown, with a babble (SFX.talk) as the line fades in.
+
+const FACE_GAP = [30000, 60000]; // ms between lines, picked at random
+const TALK_MS = 10000;
+let faceTimer = null;
+const bags = {};
+
+const talkOn = () => settings && !asleep;
+
+function faceLines() {
+  const L = window.Lines || {};
+  const shape = (settings && settings.pupilShape) || 'circle';
+  const all = [...((L.faces && L.faces[shape]) || [])];
+  if (shape !== 'circle') return { key: shape, all };
+  const day = new Date().getDay();
+  all.push(...((L.weekdays && L.weekdays[day]) || []));
+  return { key: 'circle:' + day, all };
+}
+
+// every line of a list once before any of them repeats
+function pickLine() {
+  const { key, all } = faceLines();
+  if (!all.length) return '';
+  let bag = bags[key];
+  if (!bag || !bag.length) {
+    bag = bags[key] = [...all];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+  }
+  return bag.pop();
+}
+
+// now: replaces a notice already showing (picking an expression should answer at once)
+function say(now) {
+  if (!talkOn() || guiding || (notice && !now) || dragging) return false;
+  const line = pickLine();
+  if (!line) return false;
+  flashNotice(line, TALK_MS);
+  if (sfxOn()) SFX.talk(line);
+  scheduleFace(); // the next one FACE_GAP after this one
+  return true;
+}
+
+function scheduleFace() {
+  clearTimeout(faceTimer);
+  if (!talkOn()) return;
+  const gap = settings.talkTest ? 8000 : FACE_GAP[0] + Math.random() * (FACE_GAP[1] - FACE_GAP[0]);
+  faceTimer = setTimeout(() => { if (!say()) scheduleFace(); }, gap);
+}
+
 // ---------- update guide ----------
 // Shown once after the update that moved "open settings" from the character to
 // the bubble (and once for new users after the first settings panel closes).
@@ -522,6 +643,8 @@ function applySettings(s) {
     scheduleMotion();
     if (old && s.motion) randomIdle(); // preview when turned on
   }
+  if (!old) scheduleFace();
+  if (old && old.pupilShape !== s.pupilShape) setTimeout(() => say(true), 0);
   if (old && !old.hourlyChime && s.hourlyChime) chime(); // preview
   if (old && old.sfx === false && s.sfx !== false && s.motion !== false) SFX.squish(); // preview
   root.style.setProperty('--s', s.scale);
@@ -536,15 +659,18 @@ function applySettings(s) {
 }
 
 api.onSettings(applySettings);
+api.onSayFace(() => say(true)); // the current expression was picked again
 api.onRefresh(() => {
   asleep = false;
   lastMsg = '';
   updateCountdown();
   scheduleMotion();
+  scheduleFace();
 });
 api.onSleep(() => {
   asleep = true;
   clearTimeout(motionTimer);
+  clearTimeout(faceTimer);
 });
 window.addEventListener('resize', relayout);
 

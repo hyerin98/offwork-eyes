@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   onRefresh: (cb) => ipcRenderer.on('refresh', () => cb()),
   onSleep: (cb) => ipcRenderer.on('sleep', () => cb()),
   onPoke: (cb) => ipcRenderer.on('poke', () => cb()),
+  onSayFace: (cb) => ipcRenderer.on('say-face', () => cb()),
   setHitRects: (rects) => ipcRenderer.send('hit-rects', rects),
   dragStart: () => ipcRenderer.send('drag-start'),
   dragEnd: () => ipcRenderer.send('drag-end'),
@@ -21,6 +22,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // settings panel
   closePanel: () => ipcRenderer.send('close-panel'),
+  sayFace: () => ipcRenderer.send('say-face'),
   installUpdate: () => ipcRenderer.send('install-update'),
   sendFeedback: (data) => ipcRenderer.invoke('send-feedback', data),
   platform: process.platform,

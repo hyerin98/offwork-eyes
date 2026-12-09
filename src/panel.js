@@ -225,7 +225,11 @@ function shapeButtons() {
     const label = document.createElement('span');
     label.textContent = Eyes.label(shape);
     b.append(tile, label);
-    b.addEventListener('click', () => api.update({ pupilShape: shape }));
+    // picking the current one again still makes the widget say its next line
+    b.addEventListener('click', () => {
+      if (settings.pupilShape === shape) api.sayFace();
+      else api.update({ pupilShape: shape });
+    });
     wrap.append(b);
     return { b, g, tile, shape };
   });

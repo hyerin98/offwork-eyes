@@ -126,7 +126,9 @@ function applySize() {
 // ---------- settings ----------
 
 function rendererSettings() {
-  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState() };
+  // OWE_TALK_TEST=1 (dev only): talk every 8s instead of every 30-60s
+  const talkTest = !app.isPackaged && process.env.OWE_TALK_TEST === '1';
+  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState(), talkTest };
 }
 
 function pushSettings() {
@@ -471,6 +473,7 @@ function createTray() {
 ipcMain.handle('get-settings', () => rendererSettings());
 ipcMain.on('update-settings', (_e, patch) => update(sanitize(patch)));
 ipcMain.on('close-panel', () => panel && panel.close());
+ipcMain.on('say-face', () => win && win.webContents.send('say-face'));
 ipcMain.on('install-update', () => updater.install());
 ipcMain.handle('send-feedback', (_e, data) => feedback.send(data));
 
@@ -530,6 +533,9 @@ app.whenReady().then(() => {
   settings = store.load();
   const shape = LEGACY_SHAPES[settings.pupilShape] || settings.pupilShape;
   settings.pupilShape = SHAPES.includes(shape) ? shape : 'circle';
+  delete settings.followCursor; // only in dev builds
+  delete settings.walk; // only in dev builds
+  delete settings.talk; // only in dev builds
   if (isMac && app.dock) app.dock.hide();
   createWindow();
   createTray();
