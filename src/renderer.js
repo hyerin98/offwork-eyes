@@ -555,8 +555,21 @@ function say(now) {
   if (!line) return false;
   flashNotice(line, TALK_MS);
   if (sfxOn()) SFX.talk(line);
+  playFx();
   scheduleFace(); // the next one FACE_GAP after this one
   return true;
+}
+
+// the expression's one-shot effects (style.css #root.fx), with each line
+const FX_MS = 3200;
+let fxTimer = null;
+
+function playFx() {
+  clearTimeout(fxTimer);
+  root.classList.remove('fx');
+  void root.offsetWidth; // restart if still playing
+  root.classList.add('fx');
+  fxTimer = setTimeout(() => root.classList.remove('fx'), FX_MS);
 }
 
 function scheduleFace() {
@@ -662,6 +675,7 @@ api.onSettings(applySettings);
 api.onSayFace(() => say(true)); // the current expression was picked again
 api.onRefresh(() => {
   asleep = false;
+  root.classList.remove('asleep');
   lastMsg = '';
   updateCountdown();
   scheduleMotion();
@@ -669,6 +683,7 @@ api.onRefresh(() => {
 });
 api.onSleep(() => {
   asleep = true;
+  root.classList.add('asleep'); // pause the looping eye effects
   clearTimeout(motionTimer);
   clearTimeout(faceTimer);
 });

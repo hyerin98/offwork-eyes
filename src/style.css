@@ -539,3 +539,64 @@ html, body {
   70% { transform: rotate(-4deg); }
   85% { transform: rotate(2deg); }
 }
+
+/* ---------- expression effects ----------
+   Parts that shapes.js marks with fx-* classes; the settings panel shows them
+   still. Two loop, with long rests: the drifting pupils of "멍" and the sweat
+   of "야근". The rest play once while #root.fx is set (renderer.js playFx:
+   when an expression is picked and when it says a line). */
+
+#lids .fx-quake, #lids .fx-orbit, #lids .fx-spin, #lids .fx-tw,
+#lids .fx-pop, #lids .fx-soul, #lids .fx-drip { transform-box: fill-box; transform-origin: center; }
+#root.asleep #lids, #root.asleep #lids * { animation-play-state: paused; }
+
+.ex-blank .eye-l .fx-orbit { animation: orbit 9s ease-in-out infinite; }
+.ex-blank .eye-r .fx-orbit { animation: orbit-back 11s ease-in-out infinite; }
+.ex-overtime .fx-drip { animation: drip 5s ease-in infinite; }
+
+.ex-blank .fx-soul,
+.ex-meeting .fx-marks { opacity: 0; }
+
+#root.fx #lids.ex-surprised { animation: bulge 700ms cubic-bezier(.3, 1.6, .5, 1) 1; }
+#root.fx .ex-surprised .fx-pop { animation: pop 700ms cubic-bezier(.3, 1.6, .5, 1) 1 backwards; }
+#root.fx .ex-surprised .fx-pop1 { animation-delay: 120ms; } /* the second "!" a beat later */
+#root.fx .ex-surprised .fx-quake { animation: quake 200ms ease-in-out 14 alternate; }
+#root.fx .ex-blank .fx-soul { animation: soul 3000ms ease-in-out 1; }
+#root.fx .fx-tw { animation: twinkle 1000ms ease-in-out 3; }
+#root.fx .ex-meeting .eye-l .fx-spin { animation: spin 1500ms linear 2; }
+#root.fx .ex-meeting .eye-r .fx-spin { animation: spin 1100ms linear 3 reverse; }
+#root.fx .ex-meeting .fx-marks { animation: marks 3000ms linear 1; }
+#root.fx .fx-mx { animation: orbit-x 1200ms ease-in-out infinite alternate; }
+#root.fx .fx-my { animation: orbit-y 1200ms ease-in-out -600ms infinite alternate; }
+#root.fx .fx-m1 { animation-delay: -800ms; }
+#root.fx .fx-m2 { animation-delay: -1600ms; }
+#root.fx .fx-m1 .fx-my { animation-delay: -1400ms; }
+#root.fx .fx-m2 .fx-my { animation-delay: -2200ms; }
+
+@keyframes orbit { 0% { transform: none; } 65%, 100% { transform: rotate(360deg); } }
+@keyframes orbit-back { 0% { transform: none; } 65%, 100% { transform: rotate(-360deg); } }
+@keyframes drip {
+  0% { transform: scale(.2); opacity: 0; }
+  10% { transform: none; opacity: 1; }
+  25% { transform: translateY(2px) scale(1, 1.1); }
+  60% { transform: translateY(46px) scale(.9, 1.2); opacity: 1; }
+  70%, 100% { transform: translateY(56px) scale(.7, 1.2); opacity: 0; }
+}
+@keyframes bulge { 0% { transform: none; } 35% { transform: scale(1.12); } 100% { transform: none; } }
+@keyframes pop { 0% { transform: scale(0) translateY(8px); } 60% { transform: scale(1.2); } 100% { transform: none; } }
+@keyframes quake {
+  0% { transform: translate(-3.5px, 1px); }
+  50% { transform: translate(3px, -2px); }
+  100% { transform: translate(3.5px, 2px); }
+}
+@keyframes soul {
+  0% { transform: translateY(10px); opacity: 0; }
+  25% { opacity: .95; }
+  80% { opacity: .8; }
+  100% { transform: translateY(-22px); opacity: 0; }
+}
+@keyframes twinkle { 0%, 100% { transform: none; } 50% { transform: scale(.4); opacity: .3; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes marks { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
+@keyframes orbit-x { from { transform: translateX(-62px); } to { transform: translateX(62px); } }
+@keyframes orbit-y { from { transform: translateY(-8px); } to { transform: translateY(8px); } }

@@ -7,8 +7,15 @@
 //   pupil   (r, color) => nodes drawn at the origin
 //   lid     eyelid edge {from, to, ctrl?}; everything above it is masked away
 //   lidLine draw an ink line along the lid edge
+//   lowLid  lower eyelid edge; everything below it is masked away (line drawn too)
 //   deco    (s, ink) => nodes drawn outside the eye (lashes, dark circles)
+//   top     (ink) => nodes drawn once over both eyes, in box coordinates
+//   prSide  (s) => pupil radius multiplier per eye, instead of pr
+//   orbit   (s) => the pupil sits this far off center (the widget spins it)
+//   track   how far the pupils follow the cursor (1 = all the way)
 // Eyes are drawn in a 200x120 box with centers at (59, 60) and (141, 60).
+// The container gets class "ex ex-<key>"; the widget's CSS animates the parts
+// with fx-* classes (style.css), the settings panel shows them still.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const WHITE = '#F4F4F4';
@@ -16,7 +23,6 @@
   const EYE_Y = 60;
   const R = 50;
   const BASE_PR = 18.5;
-  const HEART = 'M0 .86C-.3 .62-1 .2-1-.3-1-.74-.56-1-.25-.95-.1-.92 0-.8 0-.64 0-.8.1-.92.25-.95.56-1 1-.74 1-.3 1 .2.3.62 0 .86Z';
 
   function el(tag, attrs = {}, kids = []) {
     const e = document.createElementNS(NS, tag);
@@ -43,16 +49,37 @@
     return [el('path', { d, fill: c })];
   }
 
-  function heart(r, c) {
-    return [el('path', { d: HEART, fill: c, transform: `translate(0 ${f(r * 0.08)}) scale(${f(r * 1.15)})` })];
+  // the eye whites show through: an empty ring, for the startled look
+  const ring = (r, c) => [el('circle', { r: f(r * 0.8), fill: WHITE, stroke: c, 'stroke-width': f(r * 0.4) })];
+
+  // big shiny pupil with a star glint
+  const fired = (r, c) => [
+    el('circle', { r, fill: c }),
+    ...star4(r * 0.4, '#fff').map((p) => { p.setAttribute('transform', `translate(${f(-r * 0.32)} ${f(-r * 0.36)})`); return p; }),
+    el('circle', { cx: f(r * 0.4), cy: f(r * 0.4), r: f(r * 0.14), fill: '#fff' }),
+  ];
+
+  // a gold coin with ₩ (fixed colors, whatever the pupil color)
+  function coin(r) {
+    const k = (n) => f(n * r);
+    return [
+      el('circle', { r, fill: '#FFC83D', stroke: '#A86F00', 'stroke-width': k(0.14) }),
+      el('circle', { r: k(0.69), fill: 'none', stroke: '#E0A21C', 'stroke-width': k(0.1) }),
+      el('path', {
+        d: `M${k(-0.4)} ${k(-0.34)}L${k(-0.2)} ${k(0.36)}L0 ${k(-0.18)}L${k(0.2)} ${k(0.36)}L${k(0.4)} ${k(-0.34)}M${k(-0.48)} ${k(-0.02)}H${k(0.48)}M${k(-0.48)} ${k(0.16)}H${k(0.48)}`,
+        fill: 'none', stroke: '#7A4E00', 'stroke-width': k(0.12), 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      }),
+      ...star4(r * 0.3, '#fff').map((p) => { p.setAttribute('transform', `translate(${k(0.7)} ${k(-0.7)})`); return p; }),
+    ];
   }
 
-  function spiral(r, c) {
+  // dir -1 winds the other way (the two eyes of "meeting" turn opposite ways)
+  function spiral(r, c, dir = 1) {
     let d = '';
     const steps = 48;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      const a = t * Math.PI * 2 * 2.3;
+      const a = dir * t * Math.PI * 2 * 2.3;
       const rr = r * (0.12 + 0.88 * t);
       d += `${i ? 'L' : 'M'}${f(Math.cos(a) * rr)} ${f(Math.sin(a) * rr)}`;
     }
@@ -81,7 +108,39 @@
 
   function sweat(s) {
     if (s < 0) return [];
-    return [el('path', { d: 'M46 -46Q38 -34 44 -28Q52 -24 54 -32Q54 -38 46 -46Z', fill: '#7CC6FF', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 1.5 })];
+    return [el('path', { class: 'fx-drip', d: 'M46 -46Q38 -34 44 -28Q52 -24 54 -32Q54 -38 46 -46Z', fill: '#7CC6FF', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 1.5 })];
+  }
+
+  // thick eyebrows, inner ends low: fired up
+  const brows = (s, ink) => [el('path', {
+    d: `M${s * 34} -68L${-s * 26} -56`, fill: 'none', stroke: ink, 'stroke-width': 10, 'stroke-linecap': 'round',
+  })];
+
+  const twinkle = (x, y, r) => el('g', { transform: `translate(${x} ${y})` },
+    [el('g', { class: 'fx-tw' }, star4(r, '#FFE07A'))]);
+
+  function bang(ink) { // "!!" tilted off the top right of the head
+    return [[186, 6, 1.05, 14], [204, 16, 0.75, 22]].map(([x, y, k, deg], i) =>
+      el('g', { transform: `translate(${x} ${y}) rotate(${deg}) scale(${k})` }, [el('g', { class: `fx-pop fx-pop${i}` }, [
+        el('path', { d: 'M-4 -22L4 -22L2.5 4L-2.5 4Z', fill: ink, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+        el('circle', { cy: 13, r: 4.5, fill: ink }),
+      ])]));
+  }
+
+  function soul(ink) { // a little ghost leaving the head
+    return [el('g', { transform: 'translate(100 2)' }, [el('g', { class: 'fx-soul' }, [
+      el('path', { d: 'M-11 12Q-11 -10 0 -10Q11 -10 11 12L7 8L3.5 12L0 8L-3.5 12L-7 8Z', fill: '#fff' }),
+      el('circle', { cx: -4, r: 1.6, fill: ink }),
+      el('circle', { cx: 4, r: 1.6, fill: ink }),
+    ])])];
+  }
+
+  function marks(ink) { // ? ! ? going round over the head
+    return [el('g', { class: 'fx-marks', transform: 'translate(100 -2)' }, ['?', '!', '?'].map((m, i) =>
+      el('g', { class: `fx-mx fx-m${i}` }, [el('g', { class: 'fx-my' }, [
+        Object.assign(el('text', { 'text-anchor': 'middle', y: 6, 'font-size': 18, 'font-weight': 700, 'font-family': 'sans-serif', fill: ink }), { textContent: m }),
+      ])]),
+    ))];
   }
 
   // ---------- expressions ----------
@@ -104,16 +163,32 @@
       label: '곁눈질', pr: 0.72,
       white: (s) => ({ rx: 48, ry: 30, rot: -s * 12 }),
     },
-    surprised: {
-      label: '놀람', pr: 0.55,
-      white: () => ({ rx: 36, ry: 50, rot: 0 }),
-      pupil: shiny,
+    surprised: { // eyes popped out, hollow pupils shaking, a big "!"
+      label: '놀람', pr: 0.68, ext: 1, fx: 'fx-quake',
+      white: () => ({ rx: 50, ry: 54, rot: 0 }),
+      pupil: ring,
+      top: bang,
     },
     crush: { label: '설렘', pr: 1.05, pupil: shiny, deco: lashes },
-    blank: { label: '멍', pr: 0.26 },
-    sparkle: { label: '의욕', pr: 1.15, pupil: star4, ext: 1 },
-    payday: { label: '월급날', pr: 1.05, pupil: heart, ext: 1.15 },
-    meeting: { label: '회의중', pr: 1.15, pupil: spiral, ext: 1.05 },
+    blank: { // odd-sized pupils drifting round unfocused, the soul leaving
+      label: '멍', prSide: (s) => (s < 0 ? 0.49 : 0.22), orbit: (s) => (s < 0 ? 17 : 13), track: 0.3,
+      top: soul,
+    },
+    sparkle: {
+      label: '의욕', pr: 1.19, pupil: fired, rest: { x: 0, y: 4 }, deco: brows,
+      top: () => [twinkle(-2, 26, 10), twinkle(202, 30, 8), twinkle(8, 52, 5)],
+    },
+    payday: {
+      label: '월급날', pr: 1.13, pupil: coin, rest: { x: 0, y: -10 }, lidLine: true,
+      lowLid: () => ({ from: [-60, 34], ctrl: [0, 2], to: [60, 34] }), // smiling eyes
+      top: () => [twinkle(0, 10, 8), twinkle(198, 6, 6)],
+    },
+    meeting: { // eyes of different sizes, spirals winding opposite ways
+      label: '회의중', prSide: (s) => (s < 0 ? 1.03 : 1.35), ext: 1.05, fx: 'fx-spin',
+      white: (s) => (s < 0 ? { rx: 45, ry: 45, rot: 0 } : { rx: 52, ry: 52, rot: 0 }),
+      pupil: (r, c, s) => spiral(r, c, s < 0 ? 1 : -1),
+      top: marks,
+    },
     overtime: {
       label: '야근', pr: 0.7, rest: { x: 0, y: 8 }, up: 0.2, lidLine: true,
       lid: (s) => ({ from: [s * 60, -14], to: [-s * 60, -28] }),
@@ -155,11 +230,12 @@
     return EXPRESSIONS[key] ? key : 'circle';
   }
 
-  function lidPaths(lid) {
+  // to: -120 masks above the edge (upper lid), 120 below it (lower lid)
+  function lidPaths(lid, to = -120) {
     const [x1, y1] = lid.from;
     const [x2, y2] = lid.to;
     const edge = lid.ctrl ? `M${x1} ${y1}Q${lid.ctrl[0]} ${lid.ctrl[1]} ${x2} ${y2}` : `M${x1} ${y1}L${x2} ${y2}`;
-    return { edge, fill: `${edge}L${x2} -120L${x1} -120Z` };
+    return { edge, fill: `${edge}L${x2} ${to}L${x1} ${to}Z` };
   }
 
   let uid = 0;
@@ -192,11 +268,12 @@
       mask.append(shape('#fff'));
       whites.append(shape(WHITE));
 
-      const pr = BASE_PR * (ex.pr || 1) * pupilSize;
+      const pr = BASE_PR * (ex.prSide ? ex.prSide(s) : ex.pr || 1) * pupilSize;
       const ext = ex.ext || 1;
       const rest = ex.rest || { x: 0, y: 0 };
       const draw = ex.pupil || dot;
-      let pupilNodes = draw(pr, pupilColor);
+      const orbit = ex.orbit ? ex.orbit(s) : 0;
+      let pupilNodes = draw(pr, pupilColor, s);
       if (motionFaces) {
         const fit = Math.min(w.rx, w.ry) - 6; // stay inside narrow eye whites
         pupilNodes = [el('g', { class: 'pf pf-base' }, pupilNodes)];
@@ -206,23 +283,34 @@
           pupilNodes.push(el('g', { class: `pf pf-${name}` }, pf.draw(r, pupilColor)));
         }
       }
+      if (orbit) {
+        // the invisible circle centers the group's box on the eye, so the
+        // widget can spin it about its center (transform-box: fill-box)
+        pupilNodes = [el('g', { class: 'fx-orbit' }, [
+          el('circle', { r: f(orbit + pr * ext + 1), fill: 'none' }),
+          el('g', { transform: `translate(${orbit} 0)` }, pupilNodes),
+        ])];
+      }
+      if (ex.fx) pupilNodes = [el('g', { class: ex.fx }, pupilNodes)];
       const inner = el('g', { transform: `translate(${rest.x} ${rest.y})` }, pupilNodes);
       const look = el('g', { class: 'look' }, [inner]);
-      pupils.append(el('g', { transform: at }, [look]));
+      pupils.append(el('g', { class: s < 0 ? 'eye-l' : 'eye-r', transform: at }, [look]));
       looks.push(look);
-      const my = Math.max(2, w.ry - pr * ext - 3 - Math.abs(rest.y));
+      const track = ex.track ?? 1;
+      const my = Math.max(2, w.ry - pr * ext - 3 - Math.abs(rest.y) - orbit) * track;
       maxOff.push({
-        x: Math.max(2, w.rx - pr * ext - 3 - Math.abs(rest.x)),
+        x: Math.max(2, w.rx - pr * ext - 3 - Math.abs(rest.x) - orbit) * track,
         y: my,
         up: my * (ex.up ?? 1), // eyelids: don't let pupils roll up behind the lid
       });
 
-      if (ex.lid) {
-        const { edge, fill } = lidPaths(ex.lid(s));
+      for (const [lid, to] of [[ex.lid, -120], [ex.lowLid, 120]]) {
+        if (!lid) continue;
+        const { edge, fill } = lidPaths(lid(s), to);
         mask.append(el('path', { d: fill, fill: '#000', transform: at }));
         if (ex.lidLine) {
           // clip to this eye's own white so the line doesn't run into the other eye
-          const clipId = `${id}-c${i}`;
+          const clipId = `${id}-c${i}${to > 0 ? 'b' : ''}`;
           defs.append(el('clipPath', { id: clipId }, [el('ellipse', { rx: w.rx, ry: w.ry, transform: `rotate(${w.rot})` })]));
           lines.append(el('path', {
             d: edge, fill: 'none', stroke: ink, 'stroke-width': 9, 'stroke-linecap': 'round',
@@ -239,6 +327,7 @@
     });
 
     masked.append(whites, pupils, lines);
+    if (ex.top) deco.append(...ex.top(ink));
     const closed = [];
     if (motionFaces) {
       for (const name in CLOSED_FACES) {
@@ -247,6 +336,7 @@
       }
     }
     container.replaceChildren(defs, masked, deco, happy, ...closed);
+    container.setAttribute('class', `ex ex-${resolve(key)}`);
     return { looks, maxOff };
   }
 
