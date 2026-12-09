@@ -12,10 +12,10 @@ const DEFAULTS = {
   bubbleFont: 'pixel', // 'pixel' | 'system'
   motion: true, // idle motions every 30-60s
   sfx: true, // sound effects with the motions
-  hourlyChime: false,
+  hourlyChime: true,
   size: 'medium',
   alwaysOnTop: true,
-  openAtLogin: false,
+  openAtLogin: true,
   position: null,
   firstRun: true,
   guideSeen: 0, // last update guide shown in the widget (GUIDE in main.js)

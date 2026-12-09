@@ -160,17 +160,19 @@ function update(patch) {
   store.save();
   if ('alwaysOnTop' in patch) applyTopmost();
   if ('size' in patch) applySize();
-  if ('openAtLogin' in patch) {
-    // The portable .exe runs from a temp copy; register the real file instead.
-    // In development, electron.exe needs the app folder as an argument or it
-    // would open Electron's default window at login.
-    const exe = process.env.PORTABLE_EXECUTABLE_FILE;
-    const opts = { openAtLogin: patch.openAtLogin };
-    if (exe) opts.path = exe;
-    else if (!app.isPackaged) opts.args = [app.getAppPath()];
-    app.setLoginItemSettings(opts);
-  }
+  if ('openAtLogin' in patch) applyLoginItem(patch.openAtLogin);
   pushSettings();
+}
+
+function applyLoginItem(on) {
+  // The portable .exe runs from a temp copy; register the real file instead.
+  // In development, electron.exe needs the app folder as an argument or it
+  // would open Electron's default window at login.
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+  const opts = { openAtLogin: on };
+  if (exe) opts.path = exe;
+  else if (!app.isPackaged) opts.args = [app.getAppPath()];
+  app.setLoginItemSettings(opts);
 }
 
 // ---------- settings panel ----------
@@ -536,6 +538,8 @@ app.whenReady().then(() => {
   delete settings.followCursor; // only in dev builds
   delete settings.walk; // only in dev builds
   delete settings.talk; // only in dev builds
+  // openAtLogin is on by default, but the OS only knows once it is registered
+  if (settings.firstRun && settings.openAtLogin && app.isPackaged) applyLoginItem(true);
   if (isMac && app.dock) app.dock.hide();
   createWindow();
   createTray();
