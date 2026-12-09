@@ -108,7 +108,8 @@
 
   function sweat(s) {
     if (s < 0) return [];
-    return [el('path', { class: 'fx-drip', d: 'M46 -46Q38 -34 44 -28Q52 -24 54 -32Q54 -38 46 -46Z', fill: '#7CC6FF', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 1.5 })];
+    // two drops half a cycle apart, so one is nearly always running down
+    return ['fx-drip', 'fx-drip fx-drip1'].map((cls) => el('path', { class: cls, d: 'M46 -46Q38 -34 44 -28Q52 -24 54 -32Q54 -38 46 -46Z', fill: '#7CC6FF', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 1.5 }));
   }
 
   // thick eyebrows, inner ends low: fired up
@@ -116,8 +117,8 @@
     d: `M${s * 34} -68L${-s * 26} -56`, fill: 'none', stroke: ink, 'stroke-width': 10, 'stroke-linecap': 'round',
   })];
 
-  const twinkle = (x, y, r) => el('g', { transform: `translate(${x} ${y})` },
-    [el('g', { class: 'fx-tw' }, star4(r, '#FFE07A'))]);
+  const twinkle = (x, y, r, i = 0) => el('g', { transform: `translate(${x} ${y})` },
+    [el('g', { class: `fx-tw fx-tw${i}` }, star4(r, '#FFE07A'))]);
 
   function bang(ink) { // "!!" tilted off the top right of the head
     return [[186, 6, 1.05, 14], [204, 16, 0.75, 22]].map(([x, y, k, deg], i) =>
@@ -127,8 +128,8 @@
       ])]));
   }
 
-  function soul(ink) { // a little ghost leaving the head
-    return [el('g', { transform: 'translate(100 2)' }, [el('g', { class: 'fx-soul' }, [
+  function soul(ink) { // a little ghost leaving the head, off to the upper left
+    return [el('g', { transform: 'translate(24 8)' }, [el('g', { class: 'fx-soul' }, [
       el('path', { d: 'M-11 12Q-11 -10 0 -10Q11 -10 11 12L7 8L3.5 12L0 8L-3.5 12L-7 8Z', fill: '#fff' }),
       el('circle', { cx: -4, r: 1.6, fill: ink }),
       el('circle', { cx: 4, r: 1.6, fill: ink }),
@@ -176,12 +177,12 @@
     },
     sparkle: {
       label: '의욕', pr: 1.19, pupil: fired, rest: { x: 0, y: 4 }, deco: brows,
-      top: () => [twinkle(-2, 26, 10), twinkle(202, 30, 8), twinkle(8, 52, 5)],
+      top: () => [twinkle(-2, 26, 10), twinkle(202, 30, 8, 1), twinkle(8, 52, 5, 2)],
     },
     payday: {
       label: '월급날', pr: 1.13, pupil: coin, rest: { x: 0, y: -10 }, lidLine: true,
       lowLid: () => ({ from: [-60, 34], ctrl: [0, 2], to: [60, 34] }), // smiling eyes
-      top: () => [twinkle(0, 10, 8), twinkle(198, 6, 6)],
+      top: () => [twinkle(0, 10, 8), twinkle(198, 6, 6, 1)],
     },
     meeting: { // eyes of different sizes, spirals winding opposite ways
       label: '회의중', prSide: (s) => (s < 0 ? 1.03 : 1.35), ext: 1.05, fx: 'fx-spin',
