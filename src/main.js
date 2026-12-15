@@ -125,10 +125,26 @@ function applySize() {
 
 // ---------- settings ----------
 
+// OWE_FAKE_TIME (dev only): run the widget's clock from another time to preview
+// the after-work phases, e.g. OWE_FAKE_TIME=22:30 (today) or
+// OWE_FAKE_TIME="2026-12-19 10:00". The fake clock keeps ticking from there.
+function fakeTimeShift() {
+  const v = !app.isPackaged && process.env.OWE_FAKE_TIME;
+  if (!v) return 0;
+  const m = /^(?:(\d{4})-(\d{2})-(\d{2})[ T])?(\d{1,2}):(\d{2})$/.exec(v.trim());
+  if (!m) return 0;
+  const d = new Date();
+  if (m[1]) d.setFullYear(+m[1], +m[2] - 1, +m[3]);
+  d.setHours(+m[4], +m[5], 0, 0);
+  return d - Date.now();
+}
+const timeShift = fakeTimeShift();
+const nowDate = () => new Date(Date.now() + timeShift);
+
 function rendererSettings() {
   // OWE_TALK_TEST=1 (dev only): talk every 8s instead of every 30-60s
   const talkTest = !app.isPackaged && process.env.OWE_TALK_TEST === '1';
-  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState(), talkTest };
+  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState(), talkTest, timeShift };
 }
 
 function pushSettings() {
@@ -150,6 +166,10 @@ function sanitize(p) {
   if (p.size in SIZES) out.size = p.size;
   if (p.bubbleStyle === 'classic' || p.bubbleStyle === 'battery') out.bubbleStyle = p.bubbleStyle;
   if (p.bubbleFont === 'pixel' || p.bubbleFont === 'system') out.bubbleFont = p.bubbleFont;
+  const r = p.restDay;
+  if (r && typeof r === 'object' && typeof r.rest === 'boolean' && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) {
+    out.restDay = { date: r.date, rest: r.rest };
+  }
   for (const k of ['alwaysOnTop', 'openAtLogin', 'motion', 'sfx', 'hourlyChime']) if (typeof p[k] === 'boolean') out[k] = p[k];
   return out;
 }
@@ -443,12 +463,45 @@ function updateMenuItems() {
   return [];
 }
 
+// ---------- rest days ----------
+// Weekends are rest days unless "오늘은 쉬는 날" is unchecked for today, and a
+// weekday becomes one when it is checked. Same rule as restDay in renderer.js.
+
+function dayKey(d = nowDate()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function isRestDay(d = nowDate()) {
+  const o = settings.restDay;
+  if (o && o.date === dayKey(d)) return o.rest;
+  return d.getDay() === 0 || d.getDay() === 6;
+}
+
+// the tray menu is built ahead of time, so rebuild it when the day changes
+let midnightTimer = null;
+function scheduleMidnight() {
+  clearTimeout(midnightTimer);
+  const next = nowDate();
+  next.setHours(24, 0, 5, 0);
+  midnightTimer = setTimeout(() => {
+    if (tray) tray.setContextMenu(buildMenu());
+    scheduleMidnight();
+  }, next - nowDate());
+}
+
 function buildMenu() {
   const visible = win && win.isVisible();
   return Menu.buildFromTemplate([
     ...updateMenuItems(),
     { label: `퇴근 시간: ${settings.offTime}`, enabled: false },
     { label: '설정 열기…', click: openPanel },
+    {
+      label: '오늘은 쉬는 날',
+      type: 'checkbox',
+      checked: isRestDay(),
+      click: (item) => update({ restDay: { date: dayKey(), rest: item.checked } }),
+    },
     { type: 'separator' },
     {
       label: '항상 위에 표시',
@@ -467,6 +520,7 @@ function createTray() {
   tray = new Tray(trayIcon());
   tray.setToolTip('OffWork Eyes');
   tray.setContextMenu(buildMenu());
+  scheduleMidnight();
   if (!isMac) tray.on('click', () => tray.popUpContextMenu());
 }
 
@@ -554,6 +608,8 @@ app.whenReady().then(() => {
   const resume = () => {
     if (win && win.isVisible()) startPolling();
     if (win) win.webContents.send('refresh');
+    if (tray) tray.setContextMenu(buildMenu());
+    scheduleMidnight(); // timers can be late after sleep
     updater.resume();
     keepOnTop();
     setTimeout(reassertTop, 1000);

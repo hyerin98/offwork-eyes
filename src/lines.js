@@ -17,6 +17,14 @@ window.Lines = {
     meeting: ['회의 언제 끝나...', '그저 끄덕이기만 해', '회의를 위한 회의', '제 의견은 퇴근'],
     overtime: ['집이 어디였더라', '회사가 내 집인가보다', '내일의 내가 하겠지'],
   },
+  // instead of faces while the bubble shows the clock (renderer.js phaseAt),
+  // one every 5 minutes: after work, from 07:00 until the workday, rest days.
+  // The first line of each is said as the phase begins.
+  phases: {
+    night: ['무언가를 하고 있군요?', '무엇을 하고 있나요?', '아직 집에 안 갔어요?', '내일의 내가 하겠지', '이제 그만 쉬어요', '야근 수당 나오나요?'],
+    morning: ['슬슬 출근하셔야죠!', '일어났어요?', '지각하면 안 돼요!', '오늘도 힘내요!'],
+    rest: ['출근 안 하시는 날인가요?', '오늘은 푹 쉬어요', '쉬는 날엔 쉬어야죠', '쉬는 날 맞죠?'],
+  },
   // added to faces.circle by the day of the week (0 = Sunday)
   weekdays: [
     ['주말에 왜 켰어요?', '오늘 출근했어요?!'],

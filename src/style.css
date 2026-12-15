@@ -91,7 +91,8 @@ html, body {
 
 /* notices (update guide, dizzy reaction) fade in place of the countdown */
 #text.hide { opacity: 0; }
-#bubble.notice #battery { display: none; }
+#bubble.notice #battery,
+#bubble.clock #battery { display: none; } /* the clock after work and on rest days */
 
 /* update guide: "the bubble opens settings" */
 #bubble.glow { animation: glow 1500ms steps(1) 1; }

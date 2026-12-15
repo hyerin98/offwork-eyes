@@ -201,7 +201,7 @@ api.onPoke(() => {
   }
 });
 
-const chimeOn = () => settings && settings.hourlyChime && !asleep;
+const chimeOn = () => settings && settings.hourlyChime && !asleep && !clockPhase();
 
 // ---------- sound ("slime pop") ----------
 // Bubbly pops and wobbly slides for the motions, the hourly chime and the
@@ -215,7 +215,7 @@ let sfxCtx = null;
 let sfxUntil = 0;
 let sfxClose = null;
 
-const sfxOn = () => settings && settings.sfx !== false && !asleep;
+const sfxOn = () => settings && settings.sfx !== false && !asleep && curPhase !== 'night';
 
 function sfxAudio(seconds) {
   if (!sfxCtx) {
@@ -363,11 +363,56 @@ function babble(line) {
 
 // ---------- countdown ----------
 
+// the widget's clock: real time, or OWE_FAKE_TIME's in development (main.js)
+const today = () => new Date(Date.now() + ((settings && settings.timeShift) || 0));
+
 function offDate() {
   const [h, m] = settings.offTime.split(':').map(Number);
-  const d = new Date();
+  const d = today();
   d.setHours(h, m, 0, 0);
   return d;
+}
+
+// ---------- day phases ----------
+// work: countdown, done: "퇴근 시간이에요!" for PARTY minutes. After that the
+// bubble shows the clock until the next workday starts (night, then morning
+// from 07:00), and on rest days (weekends, or "오늘은 쉬는 날" in the menu)
+// from 07:00. In the clock phases the character says lines.js phases every
+// CLOCK_GAP instead of the expression's lines, the hourly chime stays off and
+// at night no sound plays at all.
+
+const MORNING = 7 * 60;  // minutes after midnight
+const WORKDAY = 9 * 60;  // the workday starts this long before the off time
+const PARTY = 30;        // minutes of "퇴근 시간이에요!"
+const CLOCK_GAP = 5 * 60000;
+const CLOCK_PHASES = ['night', 'morning', 'rest'];
+let curPhase = null;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+// same rule as isRestDay in main.js
+function restDay(d) {
+  const o = settings.restDay;
+  if (o && o.date === dayKey(d)) return o.rest;
+  return d.getDay() === 0 || d.getDay() === 6;
+}
+
+function phaseAt(d) {
+  const now = d.getHours() * 60 + d.getMinutes();
+  const [h, m] = settings.offTime.split(':').map(Number);
+  const off = h * 60 + m;
+  if (now >= MORNING && restDay(d)) return 'rest';
+  if (now >= off) return now - off < PARTY ? 'done' : 'night';
+  if (now >= off - WORKDAY) return 'work';
+  return now >= MORNING ? 'morning' : 'night';
+}
+
+const clockPhase = () => CLOCK_PHASES.includes(curPhase);
+
+function clockText(d) {
+  const h = d.getHours();
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad2(d.getMinutes())}`;
 }
 
 function fmt(min) {
@@ -425,18 +470,26 @@ document.getElementById('battery').addEventListener('animationend', (e) => {
 function updateCountdown(tick = false) {
   if (!settings) return;
   clearTimeout(minuteTimer);
-  const diff = offDate() - Date.now();
+  const nowDate = today();
+  const diff = offDate() - nowDate;
+  const ph = phaseAt(nowDate);
+  const first = curPhase === null;
+  const changed = !first && ph !== curPhase;
+  curPhase = ph;
+  const clock = clockPhase();
   let msg;
   let near = false;
   let party = false;
 
-  if (diff > 0) {
+  if (clock) {
+    msg = clockText(nowDate);
+  } else if (diff > 0) {
     const mins = Math.ceil(diff / 60000);
     msg = `퇴근 ${fmt(mins)} 전`;
     near = mins <= 10;
   } else {
     const passed = Math.floor(-diff / 60000);
-    if (passed < 30) {
+    if (passed < PARTY) {
       msg = batteryStyle() ? '충전 완료! 퇴근!' : '퇴근 시간이에요!';
       party = true;
     } else {
@@ -446,7 +499,8 @@ function updateCountdown(tick = false) {
 
   countdownMsg = msg;
   if (!notice) text.textContent = msg;
-  renderBattery(diff);
+  bubble.classList.toggle('clock', clock);
+  if (!clock) renderBattery(diff);
   bubble.classList.toggle('near', near);
   bubble.classList.toggle('party', party);
 
@@ -466,7 +520,7 @@ function updateCountdown(tick = false) {
   // on the hour (only when the minute timer fires, not on start or settings changes)
   if (offNow) {
     if (chimeOn()) fanfare();
-  } else if (tick && new Date().getMinutes() === 0) {
+  } else if (tick && !clock && nowDate.getMinutes() === 0) {
     if (chimeOn()) chime();
     if (!asleep) hop();
   }
@@ -476,6 +530,16 @@ function updateCountdown(tick = false) {
   // Wake exactly when the displayed minute changes, not every second.
   const toNext = ((diff % 60000) + 60000) % 60000 || 60000;
   minuteTimer = setTimeout(() => updateCountdown(true), toNext + 30);
+
+  // A clock phase opens with its first line (lines.js phases), at once when it
+  // begins ("슬슬 출근하셔야죠!" at 07:00) or a few seconds after the app starts
+  // in it, then one every CLOCK_GAP. Back to work: the expression's own pace.
+  if (changed || (first && clock)) {
+    setTimeout(() => {
+      const L = window.Lines && window.Lines.phases && window.Lines.phases[curPhase];
+      if (!clockPhase() || !L || !say(true, L[0])) scheduleFace();
+    }, first ? 3000 : 0);
+  }
 }
 
 // ---------- notices in the bubble ----------
@@ -525,10 +589,11 @@ const talkOn = () => settings && !asleep;
 
 function faceLines() {
   const L = window.Lines || {};
+  if (clockPhase()) return { key: 'phase:' + curPhase, all: [...((L.phases && L.phases[curPhase]) || [])] };
   const shape = (settings && settings.pupilShape) || 'circle';
   const all = [...((L.faces && L.faces[shape]) || [])];
   if (shape !== 'circle') return { key: shape, all };
-  const day = new Date().getDay();
+  const day = today().getDay();
   all.push(...((L.weekdays && L.weekdays[day]) || []));
   return { key: 'circle:' + day, all };
 }
@@ -549,9 +614,10 @@ function pickLine() {
 }
 
 // now: replaces a notice already showing (picking an expression should answer at once)
-function say(now) {
+// pick: a given line instead of a random one
+function say(now, pick) {
   if (!talkOn() || guiding || (notice && !now) || dragging) return false;
-  const line = pickLine();
+  const line = pick || pickLine();
   if (!line) return false;
   flashNotice(line, TALK_MS);
   if (sfxOn()) SFX.talk(line);
@@ -575,7 +641,9 @@ function playFx() {
 function scheduleFace() {
   clearTimeout(faceTimer);
   if (!talkOn()) return;
-  const gap = settings.talkTest ? 8000 : FACE_GAP[0] + Math.random() * (FACE_GAP[1] - FACE_GAP[0]);
+  const gap = settings.talkTest ? 8000
+    : clockPhase() ? CLOCK_GAP
+    : FACE_GAP[0] + Math.random() * (FACE_GAP[1] - FACE_GAP[0]);
   faceTimer = setTimeout(() => { if (!say()) scheduleFace(); }, gap);
 }
 
@@ -647,7 +715,8 @@ window.addEventListener('contextmenu', (e) => {
 
 function applySettings(s) {
   const old = settings;
-  const offChanged = !old || old.offTime !== s.offTime || old.bubbleStyle !== s.bubbleStyle;
+  const offChanged = !old || old.offTime !== s.offTime || old.bubbleStyle !== s.bubbleStyle
+    || JSON.stringify(old.restDay) !== JSON.stringify(s.restDay);
   settings = s;
   if (s.bubbleLearned) learned = true;
   root.classList.toggle('style-battery', s.bubbleStyle === 'battery');
