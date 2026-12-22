@@ -107,6 +107,21 @@ button, input, textarea { font: inherit; color: inherit; }
   stroke-linejoin: round;
 }
 
+/* ---------- Christmas event (December only) ---------- */
+
+.xmas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fdecec;
+}
+.xmas[hidden] { display: none; }
+.xmas svg { width: 36px; height: 30px; flex: none; shape-rendering: crispEdges; }
+.xmas p { margin: 0; line-height: 1.5; }
+.xmas b { display: block; font-family: var(--pixel); font-size: 12px; color: #a81f2e; -webkit-font-smoothing: none; }
+
 /* ---------- sections ---------- */
 
 main {

@@ -338,6 +338,8 @@ const UPDATE_COPY = {
   installing: () => ['업데이트하는 중이에요. 잠시 후 다시 열려요.', null],
 };
 
+refreshers.push(() => { $('xmas').hidden = !(settings.season && settings.season.outfit); });
+
 $('update-btn').addEventListener('click', () => api.installUpdate());
 refreshers.push(() => {
   const u = settings.update || {};
