@@ -38,7 +38,8 @@ function rectOf(el, pad = 8) { // covers the bubble's pixel outline and drop sha
 function relayout() {
   requestAnimationFrame(() => {
     measure();
-    api.setHitRects([rectOf(bubble), rectOf(buddy)]);
+    const hat = buddy.querySelector('.w-hat'); // sticks out above the body
+    api.setHitRects([bubble, buddy, hat].filter(Boolean).map((el) => rectOf(el)));
   });
 }
 
@@ -179,6 +180,36 @@ function pokeBuddy() {
   }
 }
 
+// In December, clicking the hat (and only the hat) puts on the next outfit. It
+// is saved, so it stays until the hat is clicked again. Until the hat has been
+// clicked once, a hint with a wiggling hat shows soon after launch and then
+// every HAT_HINT_GAP.
+const HAT_HINT_FIRST = 6000;
+const HAT_HINT_GAP = 30 * 60 * 1000;
+const HAT_HINT_MS = 2600; // each of the two lines
+
+function pokeHat() {
+  api.update({ outfit: Winter.next(settings.outfit), hatLearned: true });
+  play('squish');
+  scheduleMotion();
+}
+
+function hintHat() {
+  if (!settings.season || !settings.season.outfit || settings.hatLearned) return;
+  if (notice || guiding || asleep || dragging) {
+    setTimeout(hintHat, 5000);
+    return;
+  }
+  flashNotice('크리스마스 이벤트!', HAT_HINT_MS * 2);
+  setTimeout(() => {
+    if (notice !== '크리스마스 이벤트!') return; // clicked or talked over
+    flashNotice('모자를 눌러 꾸며 주세요', HAT_HINT_MS);
+    root.classList.add('hat-hint');
+    setTimeout(() => root.classList.remove('hat-hint'), HAT_HINT_MS);
+  }, HAT_HINT_MS);
+  setTimeout(hintHat, HAT_HINT_GAP);
+}
+
 function scheduleMotion() {
   clearTimeout(motionTimer);
   if (!moving() || asleep) return;
@@ -189,13 +220,17 @@ function scheduleMotion() {
 }
 
 // The main process tells us when a press was a click, not a drag: the
-// character plays, the bubble opens the settings panel.
+// character plays, its hat changes the outfit, the bubble opens the settings
+// panel.
 let pressed = null;
+let onHat = false;
 api.onPoke(() => {
   if (guiding) endGuide();
   if (pressed === bubble) {
     learned = true; // the main process saves it as bubbleLearned
     api.togglePanel();
+  } else if (onHat) {
+    pokeHat();
   } else {
     pokeBuddy();
   }
@@ -694,6 +729,7 @@ function onDown(e) {
   if (e.button !== 0) return;
   dragging = true;
   pressed = e.currentTarget;
+  onHat = !!e.target.closest('.w-hat');
   api.dragStart();
 }
 
@@ -730,8 +766,10 @@ function applySettings(s) {
   if (old && !old.hourlyChime && s.hourlyChime) chime(); // preview
   if (old && old.sfx === false && s.sfx !== false && s.motion !== false) SFX.squish(); // preview
   root.style.setProperty('--s', s.scale);
+  root.classList.toggle('xmas', !!(s.season && s.season.outfit));
   buddy.classList.toggle('no-body', !s.bodyColor);
   if (s.bodyColor) buddy.style.setProperty('--body', s.bodyColor);
+  Winter.apply(buddy, eyes, s);
   renderPupils(s);
   const u = s.update || {};
   bubble.classList.toggle('has-update', u.status === 'available' || u.status === 'ready');
@@ -761,4 +799,5 @@ window.addEventListener('resize', relayout);
 api.getSettings().then((s) => {
   applySettings(s);
   scheduleBlink();
+  setTimeout(hintHat, HAT_HINT_FIRST);
 });

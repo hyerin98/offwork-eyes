@@ -617,3 +617,40 @@ html, body {
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes orbit-x { from { transform: translateX(-62px); } to { transform: translateX(62px); } }
 @keyframes orbit-y { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
+
+/* ---------- winter look (winter.js) ----------
+   Painted pictures over the plain character. In December the hat needs more
+   room, so the character sits lower in a taller window (main.js XMAS). */
+
+#root.xmas { height: 240px; }
+#root.xmas #buddy { margin-top: 50px; flex: none; }
+
+#buddy { position: relative; }
+#eyes { position: relative; }
+#buddy.felt { background: transparent; box-shadow: none; }
+
+.w-body,
+.w-head {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.w-hat { pointer-events: all; cursor: pointer; }
+.no-body .w-head { transform: translateY(12%); } /* eyes only: the hat rests on them */
+
+/* the hat wiggles under the mouse and with its hint: "click me" */
+.w-hat-pic { transform-box: view-box; transform-origin: 50% 12%; }
+.w-head:has(.w-hat:hover) .w-hat-pic,
+#root.hat-hint .w-hat-pic { animation: hat-wiggle 700ms ease-in-out 1; }
+#root.hat-hint .w-hat-pic { animation-iteration-count: 3; }
+
+@keyframes hat-wiggle {
+  0%, 100% { transform: none; }
+  20% { transform: translateY(-3px) rotate(-6deg); }
+  45% { transform: translateY(-3px) rotate(6deg); }
+  70% { transform: rotate(-3deg); }
+}

@@ -20,6 +20,9 @@ const DEFAULTS = {
   firstRun: true,
   guideSeen: 0, // last update guide shown in the widget (GUIDE in main.js)
   restDay: null, // { date: 'YYYY-MM-DD', rest } overrides the weekend rule for that day
+  outfit: 0, // Christmas outfit picked by clicking the hat (winter.js OUTFITS)
+  hatLearned: false, // clicked the hat once (stops the hint)
+  tallWindow: false, // position was saved for the taller December window (main.js XMAS)
   bubbleLearned: false, // opened the settings from the bubble (stops the click hint)
 };
 
