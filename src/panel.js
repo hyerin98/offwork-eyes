@@ -338,7 +338,19 @@ const UPDATE_COPY = {
   installing: () => ['업데이트하는 중이에요. 잠시 후 다시 열려요.', null],
 };
 
-refreshers.push(() => { $('xmas').hidden = !(settings.season && settings.season.outfit); });
+const sheepChoices = $('sheepLook').querySelectorAll('button');
+for (const button of sheepChoices) {
+  button.setAttribute('role', 'radio');
+  button.addEventListener('click', () => {
+    api.update({ sheepLook: Number(button.dataset.v), sheepLearned: true });
+  });
+}
+refreshers.push(() => {
+  $('event').hidden = !settings.season?.sheep;
+  for (const button of sheepChoices) {
+    button.setAttribute('aria-checked', String(Number(button.dataset.v) === settings.sheepLook));
+  }
+});
 
 $('update-btn').addEventListener('click', () => api.installUpdate());
 refreshers.push(() => {

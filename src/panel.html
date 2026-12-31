@@ -25,13 +25,22 @@
       <button id="update-btn" type="button" hidden></button>
     </div>
 
-    <!-- December only (season.outfit from main.js) -->
-    <div id="xmas" class="xmas" hidden>
-      <svg viewBox="0 0 12 10" aria-hidden="true">
-        <path fill="#d62f3c" d="M4 1h4v1H4zM3 2h6v1H3zM2 3h8v1H2zM2 4h8v2H2z"/>
-        <path fill="#fff" stroke="#d9cfd4" stroke-width=".3" d="M1 6h10v3H1zM9 1h2v2H9z"/>
+    <!-- until the end of February 2027 (season.sheep from main.js) -->
+    <div id="event" class="event" hidden>
+      <svg viewBox="0 0 14 12" aria-hidden="true">
+        <path fill="#e0282a" d="M5 0h6v1H5zM3 1h10v1H3zM2 2h12v6H2zM3 8h10v1H3zM5 9h7v1H5z"/>
+        <path fill="#2b2327" d="M1 2h8v2H1zM0 3h2v3H0zM8 3h2v3H8zM2 4h6v4H2zM3 8h4v1H3zM4 10h1v2H4zM6 10h1v2H6zM9 10h1v2H9zM11 10h1v2h-1z"/>
+        <path fill="#fff" d="M2 3h2v2H2zM5 3h2v2H5z"/>
+        <path fill="#1e1e1c" d="M3 4h1v1H3zM5 4h1v1H5z"/>
       </svg>
-      <p><b>크리스마스 이벤트!</b>모자를 눌러 꾸며 주세요</p>
+      <p><b>2027 붉은 양 이벤트!</b>장식을 눌러도 바뀌어요</p>
+      <div id="sheepLook" class="seg" role="radiogroup" aria-label="새해 꾸미기">
+        <button type="button" data-v="-1">기본</button>
+        <button type="button" data-v="0">양털 모자</button>
+        <button type="button" data-v="1">양 코</button>
+        <button type="button" data-v="2">뿔</button>
+        <button type="button" data-v="3">양</button>
+      </div>
     </div>
 
     <section>
