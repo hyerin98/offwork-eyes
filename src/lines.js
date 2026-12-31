@@ -25,6 +25,14 @@ window.Lines = {
     morning: ['슬슬 출근하셔야죠!', '일어났어요?', '지각하면 안 돼요!', '오늘도 힘내요!'],
     rest: ['출근 안 하시는 날인가요?', '오늘은 푹 쉬어요', '쉬는 날엔 쉬어야죠', '쉬는 날 맞죠?'],
   },
+  // when the New Year look has changed: one list per look, in the order of
+  // sheep.js LOOKS (the last one is the sheep speaking)
+  sheep: [
+    ['모자 쓰니 따끈해~', '귀까지 포근포근!'],
+    ['나 양 같아? 매에~', '킁킁, 떡국 냄새!'],
+    ['화난 거 아니고 뿔!', '내 뿔 좀 멋지지?'],
+    ['새해 복 많이 받으매~', '나도 퇴근할래매~'],
+  ],
   // added to faces.circle by the day of the week (0 = Sunday)
   weekdays: [
     ['주말에 왜 켰어요?', '오늘 출근했어요?!'],

@@ -3,7 +3,7 @@
 // in thousands of short fibers (matted felt, or curly wool). Each part is painted once
 // and then shown as a still picture.
 window.Plush = (() => {
-  const BOX = { x: -46, y: -50, w: 260, h: 206 }; // in the body's 168x128 units
+  const BOX = { x: -46, y: -72, w: 260, h: 228 }; // in the body's 168x128 units
   let Q = 2; // pixels per unit, set to match the screen (winter.js)
 
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -109,5 +109,5 @@ window.Plush = (() => {
     draw(g);
     return c.toDataURL('image/png');
   }
-  return { BOX, paint, picture, setScale(q) { Q = q; } };
+  return { BOX, paint, picture, scale: () => Q, setScale(q) { Q = q; } };
 })();

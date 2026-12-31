@@ -27,7 +27,7 @@ function measure() {
   const r = eyes.getBoundingClientRect();
   const k = r.width / VIEW_W;
   geo = { k, centers: EYE_X.map((x) => ({ x: r.left + x * k, y: r.top + EYE_Y * k })) };
-  if (cursor) look(cursor[0], cursor[1], true);
+  if (cursor && !glancing) look(cursor[0], cursor[1], true);
 }
 
 function rectOf(el, pad = 8) { // covers the bubble's pixel outline and drop shadow
@@ -38,10 +38,15 @@ function rectOf(el, pad = 8) { // covers the bubble's pixel outline and drop sha
 function relayout() {
   requestAnimationFrame(() => {
     measure();
-    const hat = buddy.querySelector('.w-hat'); // sticks out above the body
-    api.setHitRects([bubble, buddy, hat].filter(Boolean).map((el) => rectOf(el)));
+    const worn = buddy.querySelector('.w-look'); // sticks out above the body
+    api.setHitRects([bubble, buddy, worn].filter(Boolean).map((el) => rectOf(el)));
   });
 }
+
+bubble.addEventListener('transitionend', (e) => {
+  if (e.propertyName === 'top') relayout();
+});
+buddy.addEventListener('sheepchange', relayout);
 
 // ---------- eyes ----------
 
@@ -64,6 +69,7 @@ function lookOne(i, x, y, force) {
   p[0] = tx;
   p[1] = ty;
   el.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
+  Sheep.gaze(i, (dx / d) * e, (dy / d) * e); // the New Year sheep looks the same way
 }
 
 function look(x, y, force = false) {
@@ -74,8 +80,21 @@ function look(x, y, force = false) {
 
 api.onCursor((x, y) => {
   cursor = [x, y];
-  look(x, y);
+  if (!glancing) look(x, y);
 });
+
+// look up at the sheep for a moment, then back at the cursor
+let glancing = null;
+function glanceUp(ms) {
+  if (!geo) return;
+  clearTimeout(glancing);
+  const [a, b] = geo.centers;
+  look((a.x + b.x) / 2, a.y - REACH * geo.k * 2);
+  glancing = setTimeout(() => {
+    glancing = null;
+    if (cursor) look(cursor[0], cursor[1]);
+  }, ms);
+}
 
 function renderPupils(s) {
   const key = `${s.pupilShape}|${s.pupilColor}|${s.pupilSize}`;
@@ -138,7 +157,10 @@ function play(name) {
 }
 
 buddy.addEventListener('animationend', (e) => {
-  if (e.target === buddy) stopMotion();
+  if (e.target === buddy) {
+    stopMotion();
+    if (settings.season?.sheep) relayout();
+  }
 });
 
 function hop() { play('hop'); }
@@ -180,34 +202,49 @@ function pokeBuddy() {
   }
 }
 
-// In December, clicking the hat (and only the hat) puts on the next outfit. It
-// is saved, so it stays until the hat is clicked again. Until the hat has been
-// clicked once, a hint with a wiggling hat shows soon after launch and then
-// every HAT_HINT_GAP.
-const HAT_HINT_FIRST = 6000;
-const HAT_HINT_GAP = 30 * 60 * 1000;
-const HAT_HINT_MS = 2600; // each of the two lines
+// Clicking the New Year look (sheep.js: hood, nose, horns or a baby sheep)
+// changes it to the next one, with a line of its own. The look is saved. Until
+// it has been clicked once, a hint with a wiggling hood shows soon after launch
+// and then every SHEEP_HINT_GAP.
+const SHEEP_HINT_FIRST = 6000;
+const SHEEP_HINT_GAP = 30 * 60 * 1000;
+const SHEEP_HINT_MS = 2600; // each of the two lines
+const SHEEP_TALK_MS = 2600;
+const sheepSaid = Array(Sheep.count).fill(0);
+let sheepLanding, sheepSpeech;
 
-function pokeHat() {
-  api.update({ outfit: Winter.next(settings.outfit), hatLearned: true });
-  play('squish');
+function pokeSheep() {
+  if (!settings.season?.sheep || Sheep.busy()) return;
+  const to = Sheep.next(settings.sheepLook);
+  api.update({ sheepLook: to, sheepLearned: true });
+  clearTimeout(sheepSpeech);
+  if (moving() && sfxOn()) SFX.sheepOut();
   scheduleMotion();
+  sheepSpeech = setTimeout(() => {
+    if (settings.sheepLook !== to || !settings.season?.sheep) return;
+    const lines = (window.Lines && window.Lines.sheep && window.Lines.sheep[to]) || [];
+    if (!lines.length || dragging || asleep) return;
+    const line = lines[sheepSaid[to]++ % lines.length];
+    flashNotice(line, SHEEP_TALK_MS);
+    if (sfxOn()) SFX.sheepTalk(line, Sheep.talks(to));
+  }, moving() ? Sheep.OUT_MS + 350 : 100);
 }
 
-function hintHat() {
-  if (!settings.season || !settings.season.outfit || settings.hatLearned) return;
+function hintSheep() {
+  if (!settings.season || !settings.season.sheep || settings.sheepLearned) return;
   if (notice || guiding || asleep || dragging) {
-    setTimeout(hintHat, 5000);
+    setTimeout(hintSheep, 5000);
     return;
   }
-  flashNotice('크리스마스 이벤트!', HAT_HINT_MS * 2);
+  const hello = '2027년 붉은 양의 해!';
+  flashNotice(hello, SHEEP_HINT_MS * 2);
   setTimeout(() => {
-    if (notice !== '크리스마스 이벤트!') return; // clicked or talked over
-    flashNotice('모자를 눌러 꾸며 주세요', HAT_HINT_MS);
-    root.classList.add('hat-hint');
-    setTimeout(() => root.classList.remove('hat-hint'), HAT_HINT_MS);
-  }, HAT_HINT_MS);
-  setTimeout(hintHat, HAT_HINT_GAP);
+    if (notice !== hello || settings.sheepLearned || !settings.season?.sheep) return;
+    flashNotice('모자를 눌러 보세요', SHEEP_HINT_MS);
+    root.classList.add('sheep-hint');
+    setTimeout(() => root.classList.remove('sheep-hint'), SHEEP_HINT_MS);
+  }, SHEEP_HINT_MS);
+  setTimeout(hintSheep, SHEEP_HINT_GAP);
 }
 
 function scheduleMotion() {
@@ -220,17 +257,17 @@ function scheduleMotion() {
 }
 
 // The main process tells us when a press was a click, not a drag: the
-// character plays, its hat changes the outfit, the bubble opens the settings
+// character plays, its New Year look changes, the bubble opens the settings
 // panel.
 let pressed = null;
-let onHat = false;
+let onSheep = false;
 api.onPoke(() => {
   if (guiding) endGuide();
   if (pressed === bubble) {
     learned = true; // the main process saves it as bubbleLearned
     api.togglePanel();
-  } else if (onHat) {
-    pokeHat();
+  } else if (onSheep) {
+    pokeSheep();
   } else {
     pokeBuddy();
   }
@@ -330,6 +367,8 @@ const SFX = {
   roll: () => { slide(0.1, 480, 820, 0.45); slide(0.55, 820, 480, 0.45, 0.1); slide(1.3, 420, 200, 0.35, 0.1); },
   bow: () => { slide(0.3, 520, 340, 0.14, 0.1); slide(1.0, 360, 640, 0.1); },
   talk: (line) => babble(line),
+  sheepOut: () => { press(0); slide(0.06, 760, 260, 0.18, 0.1); },
+  sheepTalk: (line, sheep) => babble(line, sheep ? 1.35 : 1),
 };
 
 // ---------- talking sound ----------
@@ -359,9 +398,9 @@ function loadClip(name) {
 }
 TALK_CLIPS.forEach(loadClip);
 
-function babble(line) {
+function babble(line, pitch = 1) {
   const ask = /[?？]\s*$/.test(line);
-  const voice = 0.95 + Math.random() * 0.15; // this line's pitch
+  const voice = pitch * (0.95 + Math.random() * 0.15); // this line's pitch
   const beats = []; // start times, in s
   let t = FADE / 1000; // as the line fades in
   for (const ch of line) {
@@ -729,7 +768,7 @@ function onDown(e) {
   if (e.button !== 0) return;
   dragging = true;
   pressed = e.currentTarget;
-  onHat = !!e.target.closest('.w-hat');
+  onSheep = !!e.target.closest('.w-look');
   api.dragStart();
 }
 
@@ -766,16 +805,33 @@ function applySettings(s) {
   if (old && !old.hourlyChime && s.hourlyChime) chime(); // preview
   if (old && old.sfx === false && s.sfx !== false && s.motion !== false) SFX.squish(); // preview
   root.style.setProperty('--s', s.scale);
-  root.classList.toggle('xmas', !!(s.season && s.season.outfit));
   buddy.classList.toggle('no-body', !s.bodyColor);
   if (s.bodyColor) buddy.style.setProperty('--body', s.bodyColor);
-  Winter.apply(buddy, eyes, s);
+  const sheepHere = !!(s.season && s.season.sheep);
+  root.classList.toggle('sheep', sheepHere);
+  if (sheepHere) {
+    root.style.setProperty('--headroom', `${s.headroom}px`);
+    root.style.setProperty('--slack', `${Sheep.slack(Sheep.has(s.sheepLook) ? s.sheepLook : 0)}px`);
+  }
+  Winter.apply(buddy, s);
   renderPupils(s);
   const u = s.update || {};
   bubble.classList.toggle('has-update', u.status === 'available' || u.status === 'ready');
   if (offChanged) lastMsg = '';
   updateCountdown();
   relayout();
+  if (old && old.sheepLook !== s.sheepLook) {
+    // Both panel selection and clicking the look take this path.
+    clearTimeout(sheepLanding);
+    root.classList.remove('sheep-hint');
+    if (sheepHere && moving()) {
+      sheepLanding = setTimeout(() => {
+        if (!settings.season?.sheep || !moving() || asleep) return;
+        play('squish');
+        if (Sheep.above(s.sheepLook)) glanceUp(1600);
+      }, Sheep.OUT_MS + 60);
+    }
+  }
 }
 
 api.onSettings(applySettings);
@@ -799,5 +855,5 @@ window.addEventListener('resize', relayout);
 api.getSettings().then((s) => {
   applySettings(s);
   scheduleBlink();
-  setTimeout(hintHat, HAT_HINT_FIRST);
+  setTimeout(hintSheep, SHEEP_HINT_FIRST);
 });

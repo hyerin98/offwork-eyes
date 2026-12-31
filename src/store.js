@@ -20,9 +20,9 @@ const DEFAULTS = {
   firstRun: true,
   guideSeen: 0, // last update guide shown in the widget (GUIDE in main.js)
   restDay: null, // { date: 'YYYY-MM-DD', rest } overrides the weekend rule for that day
-  outfit: 0, // Christmas outfit picked by clicking the hat (winter.js OUTFITS)
-  hatLearned: false, // clicked the hat once (stops the hint)
-  tallWindow: false, // position was saved for the taller December window (main.js XMAS)
+  sheepLook: 0, // the New Year look, changed by clicking it (sheep.js LOOKS); -1 = nothing on
+  sheepLearned: false, // clicked the New Year look once (stops the hint)
+  headroom: 0, // extra room above the character the saved position was made for (main.js SHEEP)
   bubbleLearned: false, // opened the settings from the bubble (stops the click hint)
 };
 
@@ -41,6 +41,10 @@ function load() {
   } catch {}
   data = { ...DEFAULTS, ...saved };
   if (typeof data.motion === 'string') data.motion = data.motion !== 'off'; // 1.0.9 dev builds
+  if ('tallWindow' in data) { // 1.6.0: the Christmas window put the character 34px lower
+    if (!('headroom' in saved) && data.tallWindow) data.headroom = 34;
+    delete data.tallWindow;
+  }
   if ('color' in data) {
     if (!('bodyColor' in saved) && data.color in LEGACY_COLORS) data.bodyColor = LEGACY_COLORS[data.color];
     delete data.color;

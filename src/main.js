@@ -15,10 +15,10 @@ if (!app.requestSingleInstanceLock()) {
 
 const isMac = process.platform === 'darwin';
 const BASE = { w: 264, h: 210 }; // keep in sync with #root in style.css
-// December: the hat needs a taller window, and the character sits lower in it
-// (#root.xmas in style.css)
-const XMAS = { h: 240, drop: 34 };
-const OUTFITS = 5; // keep in sync with winter.js
+// The New Year looks need a taller window, and the character sits that much
+// lower in it (#root.sheep in style.css)
+const SHEEP = { headroom: 58, until: new Date(2027, 2, 1) };
+const LOOKS = 4; // keep in sync with sheep.js
 const SIZES = { small: 0.75, medium: 1, large: 1.3 };
 // Keep in sync with EXPRESSIONS in shapes.js
 const SHAPES = ['circle', 'sleepy', 'angry', 'meh', 'side', 'surprised', 'crush', 'blank', 'sparkle', 'payday', 'meeting', 'overtime'];
@@ -41,24 +41,24 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 function windowSize() {
   const s = SIZES[settings.size] || 1;
-  const h = settings.tallWindow ? XMAS.h : BASE.h;
+  const h = BASE.h + settings.headroom;
   return { width: Math.round(BASE.w * s), height: Math.round(h * s) };
 }
 
-// Felt body until the end of February, Christmas outfit in December only
-// (winter.js). Both end by themselves.
+// Felt body every winter until the end of February (winter.js), and the New
+// Year sheep until the end of February 2027 (sheep.js). Both end by themselves.
 function seasonAt(d) {
   const m = d.getMonth() + 1;
-  return { felt: m === 12 || m <= 2, outfit: m === 12 };
+  return { felt: m === 12 || m <= 2, sheep: d < SHEEP.until };
 }
 
-// Switches between the normal and the December window, moving it so that the
+// Switches between the normal and the taller window, moving it so that the
 // character stays where it was on the screen.
 function applySeason() {
-  const tall = seasonAt(nowDate()).outfit;
-  if (tall === settings.tallWindow) return;
-  settings.tallWindow = tall;
-  const dy = Math.round(XMAS.drop * (SIZES[settings.size] || 1)) * (tall ? -1 : 1);
+  const room = seasonAt(nowDate()).sheep ? SHEEP.headroom : 0;
+  if (room === settings.headroom) return;
+  const dy = Math.round((settings.headroom - room) * (SIZES[settings.size] || 1));
+  settings.headroom = room;
   if (settings.position) settings.position = { x: settings.position.x, y: settings.position.y + dy };
   store.save();
   if (win) win.setBounds({ ...validPosition(windowSize()), ...windowSize() });
@@ -166,11 +166,11 @@ const timeShift = fakeTimeShift();
 const nowDate = () => new Date(Date.now() + timeShift);
 
 function rendererSettings() {
-  // OWE_HAT_TEST=1 (dev only): show the hat hint even if the hat was clicked before
-  const hatTest = !app.isPackaged && process.env.OWE_HAT_TEST === '1' ? { hatLearned: false } : {};
+  // OWE_SHEEP_TEST=1 (dev only): show the sheep hint even if the sheep was clicked before
+  const sheepTest = !app.isPackaged && process.env.OWE_SHEEP_TEST === '1' ? { sheepLearned: false } : {};
   // OWE_TALK_TEST=1 (dev only): talk every 8s instead of every 30-60s
   const talkTest = !app.isPackaged && process.env.OWE_TALK_TEST === '1';
-  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState(), talkTest, timeShift, season: seasonAt(nowDate()), ...hatTest };
+  return { ...settings, scale: SIZES[settings.size] || 1, appVersion: app.getVersion(), update: updater.getState(), talkTest, timeShift, season: seasonAt(nowDate()), ...sheepTest };
 }
 
 function pushSettings() {
@@ -196,8 +196,8 @@ function sanitize(p) {
   if (r && typeof r === 'object' && typeof r.rest === 'boolean' && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) {
     out.restDay = { date: r.date, rest: r.rest };
   }
-  if (Number.isInteger(p.outfit) && p.outfit >= 0 && p.outfit < OUTFITS) out.outfit = p.outfit;
-  for (const k of ['alwaysOnTop', 'openAtLogin', 'motion', 'sfx', 'hourlyChime', 'hatLearned']) if (typeof p[k] === 'boolean') out[k] = p[k];
+  if (Number.isInteger(p.sheepLook) && p.sheepLook >= -1 && p.sheepLook < LOOKS) out.sheepLook = p.sheepLook;
+  for (const k of ['alwaysOnTop', 'openAtLogin', 'motion', 'sfx', 'hourlyChime', 'sheepLearned']) if (typeof p[k] === 'boolean') out[k] = p[k];
   return out;
 }
 
@@ -568,6 +568,8 @@ ipcMain.on('eyedropper-cancel', () => endEyedropper(null));
 
 ipcMain.on('hit-rects', (_e, rects) => {
   hitRects = Array.isArray(rects) ? rects : [];
+  // Recheck a stationary pointer when the look or bubble moves under it.
+  last = { x: NaN, y: NaN };
   stillTicks = 0;
 });
 

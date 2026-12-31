@@ -618,12 +618,14 @@ html, body {
 @keyframes orbit-x { from { transform: translateX(-62px); } to { transform: translateX(62px); } }
 @keyframes orbit-y { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
 
-/* ---------- winter look (winter.js) ----------
-   Painted pictures over the plain character. In December the hat needs more
-   room, so the character sits lower in a taller window (main.js XMAS). */
+/* ---------- winter look (winter.js) and the New Year looks (sheep.js) ----------
+   Painted pictures over the plain character. Some looks need more room above
+   the head, so the character sits lower in a taller window (main.js SHEEP), and
+   the bubble comes down (--slack) to sit right above the current look. */
 
-#root.xmas { height: 240px; }
-#root.xmas #buddy { margin-top: 50px; flex: none; }
+#root.sheep { height: calc(210px + var(--headroom)); }
+#root.sheep #buddy { margin-top: calc(16px + var(--headroom)); flex: none; }
+#root.sheep #bubble { top: var(--slack, 0); z-index: 1; transition: top 300ms ease; }
 
 #buddy { position: relative; }
 #eyes { position: relative; }
@@ -639,18 +641,46 @@ html, body {
   pointer-events: none;
 }
 
-.w-hat { pointer-events: all; cursor: pointer; }
-.no-body .w-head { transform: translateY(12%); } /* eyes only: the hat rests on them */
+.w-look { pointer-events: all; cursor: pointer; }
+.no-body .w-head { transform: translateY(12%); } /* eyes only: the look rests on them */
+.no-body .w-head:has(.w-hood) { transform: translateY(3%); }
 
-/* the hat wiggles under the mouse and with its hint: "click me" */
-.w-hat-pic { transform-box: view-box; transform-origin: 50% 12%; }
-.w-head:has(.w-hat:hover) .w-hat-pic,
-#root.hat-hint .w-hat-pic { animation: hat-wiggle 700ms ease-in-out 1; }
-#root.hat-hint .w-hat-pic { animation-iteration-count: 3; }
+/* changing: the old look folds away, the next one pops on. All one-shot. */
+.w-wear,
+.w-sheep-pic { transform-box: view-box; transform-origin: 50% 10%; }
+.w-face .w-wear { transform-origin: 42% 73%; } /* the nose, in the eyes' 200x120 box */
+.sheep-out .w-wear,
+.sheep-out .w-sheep-pic { animation: look-fold 190ms ease-in 1 both; }
+.sheep-in .w-wear { animation: look-pop 380ms ease-out 1 both; }
+.sheep-in .w-sheep-pic { animation: sheep-land 460ms ease-out 1 both; }
 
-@keyframes hat-wiggle {
+@keyframes look-fold {
+  30% { transform: scale(1.05, .96); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: scale(.2); opacity: 0; }
+}
+@keyframes look-pop {
+  0% { transform: scale(.2); opacity: 0; }
+  55% { transform: scale(1.1, .94); opacity: 1; }
+  78% { transform: scale(.97, 1.04); }
+  100% { transform: none; }
+}
+@keyframes sheep-land {
+  0% { transform: translateY(-34px) scale(.8, 1.1); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: scale(1.12, .84); }
+  75% { transform: translateY(-4px) scale(.97, 1.05); }
+  100% { transform: none; opacity: 1; }
+}
+
+/* it wiggles under the mouse and with its hint: "click me" */
+#buddy:not(.sheep-in, .sheep-out):has(.w-look:hover) :is(.w-wear, .w-sheep-pic),
+#root.sheep-hint :is(.w-wear, .w-sheep-pic) { animation: sheep-wiggle 700ms ease-in-out 1; }
+#root.sheep-hint :is(.w-wear, .w-sheep-pic) { animation-iteration-count: 3; }
+
+@keyframes sheep-wiggle {
   0%, 100% { transform: none; }
-  20% { transform: translateY(-3px) rotate(-6deg); }
-  45% { transform: translateY(-3px) rotate(6deg); }
-  70% { transform: rotate(-3deg); }
+  20% { transform: translateY(-3px) rotate(-4deg); }
+  45% { transform: translateY(-3px) rotate(4deg); }
+  70% { transform: rotate(-2deg); }
 }
